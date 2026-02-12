@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BreakSync — Break Scheduler</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#06090F;--surface:#0D1117;--surface-2:#151B25;--surface-3:#1C2433;--border:#21293A;--border-light:#2D3748;--text:#E2E8F0;--text-dim:#94A3B8;--text-muted:#64748B;--accent:#38BDF8;--accent-glow:rgba(56,189,248,.15);--green:#34D399;--red:#FB7185;--amber:#FBBF24;--shift-a:#34D399;--shift-ms:#38BDF8;--shift-mc:#38BDF8;--shift-b:#FB7185;--shift-c:#FBBF24;--radius:8px;--radius-lg:12px}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Outfit',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}::selection{background:var(--accent);color:var(--bg)}
+.navbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.navbar-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;cursor:pointer}.logo{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),var(--green));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.7rem;color:var(--bg);font-weight:800}
+.nav-links{display:flex;gap:2px;overflow-x:auto}.nav-links button{padding:6px 13px;border-radius:6px;color:var(--text-dim);font-size:.8rem;font-weight:500;cursor:pointer;background:none;border:none;font-family:inherit;transition:all .15s}.nav-links button:hover{color:var(--text);background:var(--surface-2)}.nav-links button.active{color:var(--accent);background:var(--accent-glow)}
+.nav-actions{display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:6px;font-size:.78rem;font-weight:600;border:none;cursor:pointer;font-family:inherit;transition:all .15s}.btn-primary{background:var(--accent);color:var(--bg)}.btn-primary:hover{background:#7DD3FC}.btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border)}.btn-ghost:hover{background:var(--surface-2);color:var(--text)}.btn-sm{padding:5px 10px;font-size:.75rem}.btn-danger{background:rgba(251,113,133,.15);color:var(--red);border:1px solid rgba(251,113,133,.2)}.btn-danger:hover{background:rgba(251,113,133,.25)}
+.container{max-width:1400px;margin:0 auto;padding:1.25rem 1.5rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}.card-header{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.card-header h3{font-size:.85rem;font-weight:600;display:flex;align-items:center;gap:7px}.card-body{padding:16px 18px}
+.data-table{width:100%;border-collapse:collapse;font-size:.8rem}.data-table thead th{padding:8px 12px;text-align:left;font-weight:600;font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);white-space:nowrap}.data-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-dim)}.data-table tbody tr:hover td{background:var(--surface-2);color:var(--text)}.data-table tbody tr:last-child td{border-bottom:none}
+.shift-badge{display:inline-flex;padding:2px 9px;border-radius:20px;font-size:.72rem;font-weight:600;font-family:'IBM Plex Mono',monospace}.shift-a{background:rgba(52,211,153,.12);color:var(--shift-a)}.shift-mc,.shift-ms{background:rgba(56,189,248,.12);color:var(--shift-mc)}.shift-b{background:rgba(251,113,133,.12);color:var(--shift-b)}.shift-c{background:rgba(251,191,36,.12);color:var(--shift-c)}.shift-off,.shift-al{background:rgba(100,116,139,.12);color:var(--text-muted)}
+.break-pill{display:inline-block;padding:2px 7px;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:.72rem;background:var(--surface-3);color:var(--text);margin:1px;white-space:nowrap}
+.status-dot{width:7px;height:7px;border-radius:50%;display:inline-block}.status-ok{background:var(--green);box-shadow:0 0 8px rgba(52,211,153,.5)}.status-error{background:var(--red);box-shadow:0 0 8px rgba(251,113,133,.5)}
+.val-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.val-item{background:var(--surface-2);border-radius:var(--radius);padding:12px;text-align:center}.val-num{font-size:1.3rem;font-weight:700;font-family:'IBM Plex Mono',monospace}.val-label{font-size:.65rem;color:var(--text-muted);margin-top:3px;text-transform:uppercase;letter-spacing:.05em}
+.day-tab{padding:7px 16px;border-radius:8px;color:var(--text-dim);font-size:.82rem;font-weight:600;cursor:pointer;border:1px solid transparent;background:none;font-family:inherit}.day-tab:hover{color:var(--text);background:var(--surface)}.day-tab.active{background:var(--surface);color:var(--accent);border-color:var(--border)}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem;flex-wrap:wrap;gap:8px}.page-header h1{font-size:1.25rem;font-weight:700}.page-header h1 span{color:var(--text-muted);font-weight:400}.section{margin-bottom:1.1rem}
+.timeline-wrapper{overflow-x:auto}.timeline-grid{display:flex;gap:1px;min-width:max-content}.timeline-slot{width:32px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:1px}.slot-time{font-size:.52rem;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;white-space:nowrap;transform:rotate(-50deg);margin-bottom:3px}.slot-bar{width:26px;min-height:26px;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.45rem;font-weight:700;cursor:default;position:relative;padding:1px 0}.slot-bar:hover{transform:scale(1.15)}.slot-empty{background:var(--surface-2)}.slot-break{background:var(--accent);color:var(--bg)}.slot-multi{background:var(--amber);color:var(--bg)}.slot-peak{background:rgba(251,113,133,.15);border:1px dashed rgba(251,113,133,.3)}
+.upload-zone{border:2px dashed var(--border-light);border-radius:var(--radius-lg);padding:2.5rem 2rem;text-align:center;cursor:pointer;position:relative}.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:var(--accent-glow)}.upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.hero{text-align:center;padding:2rem 1.5rem}.hero h1{font-size:2rem;font-weight:800;letter-spacing:-.05em;margin-bottom:.5rem}.hero h1 em{font-style:normal;background:linear-gradient(135deg,var(--accent),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}.hero p{color:var(--text-dim);font-size:.9rem;max-width:520px;margin:0 auto 1.2rem;line-height:1.5}
+.agent-select{background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:6px;font-family:inherit;font-size:.82rem}
+.si{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);padding:4px 8px;border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:.82rem;width:55px;text-align:center;font-weight:600}
+.si-wide{width:70px}.si-time{width:60px}
+.sl{font-size:.78rem;color:var(--text-dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.config-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.config-card{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.config-card h4{font-size:.8rem;font-weight:600;margin-bottom:10px;color:var(--text);display:flex;align-items:center;gap:6px}
+.peak-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:.78rem;color:var(--text-dim)}
+.peak-row input{font-family:'IBM Plex Mono',monospace}
+.break-pattern-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:8px;background:var(--surface-3);border-radius:6px}
+.break-pattern-row .bp-num{font-family:'IBM Plex Mono',monospace;font-size:1rem;font-weight:700;color:var(--accent);width:24px;text-align:center}
+.infeasibility-card{background:rgba(251,113,133,.06);border-color:rgba(251,113,133,.2)}
+.fade-in{animation:fadeIn .3s ease}@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.slot-bar[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:var(--surface-3);border:1px solid var(--border-light);padding:2px 6px;border-radius:3px;font-size:.62rem;white-space:nowrap;z-index:10;color:var(--text);font-weight:400;pointer-events:none}
+.tag{display:inline-flex;padding:1px 6px;border-radius:3px;font-size:.65rem;font-weight:600;font-family:'IBM Plex Mono',monospace}.tag-peak{background:rgba(251,113,133,.12);color:var(--red)}.tag-normal{background:rgba(52,211,153,.12);color:var(--green)}
+@media(max-width:768px){.config-grid{grid-template-columns:1fr}.container{padding:.75rem}.navbar{padding:0 .75rem}}
+</style>
+</head>
+<body>
+<nav class="navbar"><div class="navbar-brand" onclick="showHome()"><div class="logo">BS</div> BreakSync</div><div class="nav-links" id="nD"></div><div class="nav-actions" id="nA"></div></nav>
+<main class="container fade-in" id="app"></main>
+<script>
+const SH={A:{s:420,e:960},MC:{s:660,e:1200},MS:{s:660,e:1200},B:{s:960,e:1500},C:{s:0,e:540}};
+const NW=new Set(['OFF','AL']),VA=new Set([...Object.keys(SH),'OFF','AL']),DS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+// === CONFIGURABLE STATE ===
+let ST={
+  results:null, roster:null, cd:null,
+  // Break patterns: array of slot counts (each slot = 15min)
+  // e.g. [1,1,1,1] = 4x15min, [1,2,1] = 15+30+15, [2,2] = 30+30
+  breakPattern:[1,1,1,1],   // for A/MS/B: default 4 separate 15-min breaks
+  breakPatternC:[1,1],       // for C shift: default 2 separate 15-min breaks
+  // Peak windows: [{from:minutes, to:minutes, max:1}]
+  peakWindows:[
+    {from:420, to:660, max:1, label:'07:00-11:00'},  // morning peak
+    {from:660, to:900, max:2, label:'11:00-15:00'},   // non-peak
+    {from:900, to:1020, max:1, label:'15:00-17:00'},  // afternoon peak
+    {from:1020, to:1500, max:2, label:'17:00-01:00'}, // evening non-peak
+    {from:0, to:420, max:2, label:'00:00-07:00'},      // night non-peak
+  ],
+  defaultMax:2
+};
+
+const mT=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const timeToMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+
+function getCapAtTime(t){
+  for(const pw of ST.peakWindows){
+    let from=pw.from, to=pw.to;
+    if(from<to){if(t>=from&&t<to)return pw.max}
+    else{if(t>=from||t<to)return pw.max} // cross midnight
+  }
+  return ST.defaultMax;
+}
+
+function gS(code){
+  const{s,e}=SH[code];const r=[];
+  if(code==='C'){for(let t=s+30;t<=(e-30)-15;t+=15){if(t>=60&&t<420)continue;r.push(t)}}
+  else{for(let t=s+60;t<=e-60-15;t+=15)r.push(t)}
+  return r;
+}
+
+// Get required break slots for a shift code based on pattern
+function getBreakReq(code){
+  const pat=code==='C'?ST.breakPatternC:ST.breakPattern;
+  // Each entry in pattern is how many consecutive 15-min slots that break segment uses
+  // Total slots = sum of pattern
+  return {pattern:pat, totalSlots:pat.reduce((a,b)=>a+b,0), totalMin:pat.reduce((a,b)=>a+b,0)*15, segments:pat.length};
+}
+
+function rng32(sd){let s=sd|0;return()=>{s=Math.imul(s^(s>>>16),0x45d9f3b);s=Math.imul(s^(s>>>13),0x45d9f3b);return((s^=s>>>16)>>>0)/4294967296}}
+
+function solve(dn,agents){
+  const w=[],errs=[];
+  for(const{name,code}of agents){
+    if(NW.has(code))continue;if(!SH[code]){errs.push(`Unknown '${code}' for ${name}`);continue}
+    const br=getBreakReq(code);
+    w.push({name,code,rq:br.totalSlots,pattern:br.pattern,vs:gS(code),start:SH[code].s,end:SH[code].e});
+  }
+  if(errs.length)return{ok:false,error:{day:dn,required:0,available:0,shortage:0,reasons:errs}};
+
+  const sc={};w.forEach(a=>sc[a.code]=(sc[a.code]||0)+1);
+  const tReq=w.reduce((s,a)=>s+a.rq,0);
+  // Available = sum of capacity across all unique time slots
+  const allT=new Set();w.forEach(a=>a.vs.forEach(s=>allT.add(s)));
+  let tAvail=0;for(const t of allT)tAvail+=getCapAtTime(t);
+  const val={shiftCounts:sc,totalAgents:w.length,totalRequired:tReq,totalAvailable:tAvail,feasible:true,
+    breakInfo:getBreakReq('A'),breakInfoC:getBreakReq('C')};
+
+  // Per-shift feasibility check
+  for(const[code,cnt]of Object.entries(sc)){
+    const br=getBreakReq(code);const need=cnt*br.totalSlots;
+    const slots=gS(code);let have=0;for(const t of slots)have+=getCapAtTime(t);
+    if(need>have){val.feasible=false;return{ok:false,validation:val,error:{day:dn,required:tReq,available:tAvail,shortage:need-have,
+      reasons:[`${code}: ${cnt} agents need ${need} slots, only ${have} capacity in ${code}'s window`,
+        `Break pattern: ${br.pattern.map(x=>x*15+'min').join(' + ')} = ${br.totalMin}min`,
+        `Adjust peak windows or break pattern`]}}}}
+
+  // Solve with pattern-aware assignment
+  const rng=rng32(42);
+  const ord=[...w.keys()].sort((a,b)=>w[a].vs.length-w[b].vs.length);
+  const su={};const asgn=w.map(()=>[]);
+
+  function bt(idx){
+    if(idx>=ord.length)return true;
+    const ai=ord[idx],ag=w[ai];
+    // We need to assign segments according to pattern
+    // Each segment is N consecutive slots; segments must be separated (not adjacent)
+    return assignSegments(ai,ag,0,[],ag.pattern);
+  }
+
+  function assignSegments(ai,ag,segIdx,allSlots,pattern){
+    if(segIdx>=pattern.length){
+      asgn[ai]=[...allSlots];
+      return bt(ord.indexOf(ai)+1<ord.length?ord.indexOf(ai)+1+1:ord.length);
+      // Actually we need next in order
+    }
+    const segLen=pattern[segIdx];
+    const mid=(ag.start+ag.end)/2;
+    // Find valid starting positions for this segment (segLen consecutive slots available)
+    const candidates=[];
+    for(let i=0;i<=ag.vs.length-segLen;i++){
+      // Check consecutive
+      let ok=true;
+      const segSlots=[];
+      for(let j=0;j<segLen;j++){
+        const t=ag.vs[i+j];
+        if(j>0&&t!==ag.vs[i+j-1]+15){ok=false;break}
+        if((su[t]||0)>=getCapAtTime(t)){ok=false;break}
+        segSlots.push(t);
+      }
+      if(!ok)continue;
+      // Must not be adjacent to previous segments
+      if(allSlots.length>0){
+        const lastEnd=allSlots[allSlots.length-1]+15;
+        if(segSlots[0]<=lastEnd){continue}// enforce gap
+        const firstPrev=allSlots[0];
+        if(segSlots[segSlots.length-1]+15>=firstPrev&&segSlots[0]<=firstPrev){continue}
+      }
+      // Score: spread across shift
+      let score=0;
+      if(allSlots.length){score+=Math.min(...allSlots.map(s=>Math.abs(segSlots[0]-s)))}
+      score+=Math.abs(segSlots[0]-mid)*0.1;
+      for(const t of segSlots)score-=(su[t]||0)*30;
+      score+=rng()*8;
+      candidates.push({slots:segSlots,score});
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+
+    for(const{slots:segSlots}of candidates){
+      // Place segment
+      for(const t of segSlots)su[t]=(su[t]||0)+1;
+      const newAll=[...allSlots,...segSlots];
+      // Recurse to next segment
+      const nextSegIdx=segIdx+1;
+      if(nextSegIdx>=pattern.length){
+        asgn[ai]=[...newAll];
+        // Find position in order
+        const posInOrd=ord.indexOf(ai);
+        if(bt(posInOrd+1))return true;
+      }else{
+        if(assignSegments(ai,ag,nextSegIdx,newAll,pattern))return true;
+      }
+      // Undo
+      for(const t of segSlots){su[t]--;if(!su[t])delete su[t]}
+    }
+    return false;
+  }
+
+  // Fix bt to work with segment assignment
+  // Rewrite cleaner:
+  function solve2(){
+    function bt2(oidx){
+      if(oidx>=ord.length)return true;
+      const ai=ord[oidx],ag=w[ai];
+      return tryAssign(ai,ag,0,[],ag.pattern,oidx);
+    }
+    function tryAssign(ai,ag,segIdx,placed,pattern,oidx){
+      if(segIdx>=pattern.length){
+        asgn[ai]=[...placed];
+        return bt2(oidx+1);
+      }
+      const segLen=pattern[segIdx];
+      const mid=(ag.start+ag.end)/2;
+      const minStart=placed.length>0?placed[placed.length-1]+15+15:ag.vs[0]; // gap of at least 1 slot after prev segment
+      const cands=[];
+      for(let i=0;i<=ag.vs.length-segLen;i++){
+        if(ag.vs[i]<minStart)continue;
+        let ok=true;const segSlots=[];
+        for(let j=0;j<segLen;j++){
+          const t=ag.vs[i+j];
+          if(j>0&&t!==ag.vs[i+j-1]+15){ok=false;break}
+          if((su[t]||0)>=getCapAtTime(t)){ok=false;break}
+          segSlots.push(t);
+        }
+        if(!ok)continue;
+        let score=0;
+        if(placed.length)score+=Math.min(...placed.map(s=>Math.abs(segSlots[0]-s)));
+        score+=Math.abs(segSlots[0]-mid)*0.08;
+        for(const t of segSlots)score-=(su[t]||0)*30;
+        score+=rng()*6;
+        cands.push({slots:segSlots,score});
+      }
+      cands.sort((a,b)=>b.score-a.score);
+      for(const{slots}of cands){
+        for(const t of slots)su[t]=(su[t]||0)+1;
+        if(tryAssign(ai,ag,segIdx+1,[...placed,...slots],pattern,oidx))return true;
+        for(const t of slots){su[t]--;if(!su[t])delete su[t]}
+      }
+      return false;
+    }
+    return bt2(0);
+  }
+
+  if(!solve2()){
+    return{ok:false,validation:val,error:{day:dn,required:tReq,available:tAvail,shortage:0,
+      reasons:['Solver exhausted options',`Break pattern: ${ST.breakPattern.map(x=>x*15).join('+')}min`,
+        'Try adjusting peak windows or break pattern',`Shifts: ${JSON.stringify(sc)}`]}}}
+  return{ok:true,assignments:w.map((a,i)=>({name:a.name,code:a.code,start:a.start,end:a.end,
+    breakSlots:asgn[i].slice().sort((a,b)=>a-b),rq:a.rq,pattern:a.pattern})),validation:val};
+}
+
+function parseXL(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  if(!data.length)return{roster:{},errors:['Empty']};
+  const da={mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
+  let hI=-1,dC={};
+  for(let r=0;r<Math.min(data.length,5);r++){
+    const row=data[r].map(c=>String(c||'').trim().toLowerCase());const f={};
+    row.forEach((cell,ci)=>{for(const[al,day]of Object.entries(da)){if(cell.includes(al)&&!f[day])f[day]=ci}});
+    if(Object.keys(f).length>=5){hI=r;dC=f;break}}
+  if(hI<0){hI=0;DS.forEach((d,i)=>dC[d]=i+1)}
+  let nC=0;data[hI].forEach((h,i)=>{const l=String(h||'').toLowerCase();if(l.includes('agent')||l.includes('name'))nC=i});
+  const roster={};DS.forEach(d=>roster[d]=[]);const errors=[];
+  for(let r=hI+1;r<data.length;r++){const row=data[r],nm=String(row[nC]||'').trim();
+    if(!nm||nm.toLowerCase()==='agent name')continue;
+    for(const[day,col]of Object.entries(dC)){let code=String(row[col]||'').trim().toUpperCase();if(!code)code='OFF';
+      if(!VA.has(code)){errors.push(`Row ${r+1}: Unknown '${code}' for ${nm} on ${day}`);continue}
+      roster[day].push({name:nm,code})}}
+  return{roster,errors};
+}
+
+function fBR(slots,pattern){
+  // Format breaks grouped by pattern segments
+  if(!slots.length)return[];
+  const sorted=[...slots].sort((a,b)=>a-b);
+  const ranges=[];let idx=0;
+  for(const segLen of pattern){
+    if(idx>=sorted.length)break;
+    const start=sorted[idx];const end=sorted[idx+segLen-1]+15;
+    ranges.push(`${mT(start)}-${mT(end)}`);
+    idx+=segLen;
+  }
+  return ranges;
+}
+
+function genSch(){
+  if(!ST.roster)return;ST.results={};
+  for(const d of DS){const ag=ST.roster[d]||[];
+    const off=ag.filter(a=>NW.has(a.code)).map(a=>[a.name,a.code]);
+    const r=solve(d,ag);
+    ST.results[d]={assignments:r.ok?r.assignments:[],validation:r.validation||{},error:r.ok?null:r.error,offAgents:off}}
+}
+
+const $a=document.getElementById('app'),$nD=document.getElementById('nD'),$nA=document.getElementById('nA');
+function rNav(){
+  if(!ST.results){$nD.innerHTML='';$nA.innerHTML='';return}
+  $nD.innerHTML=DS.map(d=>`<button class="${ST.cd===d?'active':''}" onclick="showDay('${d}')">${d}</button>`).join('');
+  $nA.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="showSettings()">&#9881; Settings</button><button class="btn btn-ghost btn-sm" onclick="exCSV()">&#11015; CSV</button><button class="btn btn-ghost btn-sm" onclick="exXL()">&#11015; Excel</button>`;
+}
+
+// ====== SETTINGS PAGE ======
+function showSettings(){
+  ST.cd=null;rNav();
+  const brPat=ST.breakPattern;const brPatC=ST.breakPatternC;
+  let bpHtml='';brPat.forEach((seg,i)=>{
+    bpHtml+=`<div class="break-pattern-row"><div class="bp-num">${i+1}</div>
+      <label class="sl">Duration: <select class="si si-wide" onchange="ST.breakPattern[${i}]=parseInt(this.value);showSettings()" style="width:80px">
+        <option value="1" ${seg===1?'selected':''}>15 min</option>
+        <option value="2" ${seg===2?'selected':''}>30 min</option>
+        <option value="3" ${seg===3?'selected':''}>45 min</option>
+      </select></label>
+      ${brPat.length>1?`<button class="btn btn-danger btn-sm" onclick="ST.breakPattern.splice(${i},1);showSettings()">Remove</button>`:''}
+    </div>`;
+  });
+  let bpCHtml='';brPatC.forEach((seg,i)=>{
+    bpCHtml+=`<div class="break-pattern-row"><div class="bp-num">${i+1}</div>
+      <label class="sl">Duration: <select class="si si-wide" onchange="ST.breakPatternC[${i}]=parseInt(this.value);showSettings()" style="width:80px">
+        <option value="1" ${seg===1?'selected':''}>15 min</option>
+        <option value="2" ${seg===2?'selected':''}>30 min</option>
+      </select></label>
+      ${brPatC.length>1?`<button class="btn btn-danger btn-sm" onclick="ST.breakPatternC.splice(${i},1);showSettings()">Remove</button>`:''}
+    </div>`;
+  });
+
+  let peakHtml='';ST.peakWindows.forEach((pw,i)=>{
+    peakHtml+=`<div class="peak-row">
+      <input type="time" class="si si-time" value="${mT(pw.from)}" onchange="ST.peakWindows[${i}].from=timeToMin(this.value);ST.peakWindows[${i}].label=mT(ST.peakWindows[${i}].from)+'-'+mT(ST.peakWindows[${i}].to);showSettings()">
+      <span>to</span>
+      <input type="time" class="si si-time" value="${mT(pw.to)}" onchange="ST.peakWindows[${i}].to=timeToMin(this.value);ST.peakWindows[${i}].label=mT(ST.peakWindows[${i}].from)+'-'+mT(ST.peakWindows[${i}].to);showSettings()">
+      <span>max:</span>
+      <select class="si" style="width:45px" onchange="ST.peakWindows[${i}].max=parseInt(this.value);showSettings()">
+        <option value="1" ${pw.max===1?'selected':''}>1</option>
+        <option value="2" ${pw.max===2?'selected':''}>2</option>
+        <option value="3" ${pw.max===3?'selected':''}>3</option>
+      </select>
+      <span class="tag ${pw.max===1?'tag-peak':'tag-normal'}">${pw.max===1?'PEAK':'NORMAL'}</span>
+      <button class="btn btn-danger btn-sm" onclick="ST.peakWindows.splice(${i},1);showSettings()" style="margin-left:auto">&#10005;</button>
+    </div>`;
+  });
+
+  const totalMin=ST.breakPattern.reduce((a,b)=>a+b,0)*15;
+  const totalMinC=ST.breakPatternC.reduce((a,b)=>a+b,0)*15;
+
+  $a.innerHTML=`<div class="fade-in">
+    <div class="page-header"><h1>&#9881; <span>Settings</span></h1>
+      <button class="btn btn-primary" onclick="genSch();showDay('Mon')">&#9654; Apply &amp; Regenerate</button></div>
+    <div class="config-grid">
+      <div class="config-card"><h4>&#9201; A/MS/B Break Pattern <span style="font-weight:400;color:var(--text-muted);font-size:.72rem">(total: ${totalMin}min)</span></h4>
+        ${bpHtml}
+        <button class="btn btn-ghost btn-sm" onclick="ST.breakPattern.push(1);showSettings()" style="margin-top:6px">+ Add Break</button>
+      </div>
+      <div class="config-card"><h4>&#127769; C Shift Break Pattern <span style="font-weight:400;color:var(--text-muted);font-size:.72rem">(total: ${totalMinC}min)</span></h4>
+        ${bpCHtml}
+        <button class="btn btn-ghost btn-sm" onclick="ST.breakPatternC.push(1);showSettings()" style="margin-top:6px">+ Add Break</button>
+      </div>
+      <div class="config-card" style="grid-column:1/-1"><h4>&#128293; Peak / Capacity Windows</h4>
+        <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:10px">Set max concurrent agents on break per time window. Peak = max 1 (no overlap).</p>
+        ${peakHtml}
+        <button class="btn btn-ghost btn-sm" onclick="ST.peakWindows.push({from:0,to:60,max:1,label:'00:00-01:00'});showSettings()" style="margin-top:6px">+ Add Window</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ====== DAY VIEW ======
+function showDay(day){
+  if(!ST.results)return showHome();ST.cd=day;rNav();
+  const dd=ST.results[day],as=dd.assignments||[],val=dd.validation||{},inf=dd.error,off=dd.offAgents||[];
+
+  let vc=`<div class="val-item"><div class="val-num">${val.totalAgents||0}</div><div class="val-label">Working</div></div>`;
+  if(val.shiftCounts)for(const[s,c]of Object.entries(val.shiftCounts))vc+=`<div class="val-item"><div class="val-num" style="color:var(--shift-${s.toLowerCase()})">${c}</div><div class="val-label">${s}</div></div>`;
+  if(val.breakInfo)vc+=`<div class="val-item"><div class="val-num" style="font-size:1rem">${val.breakInfo.pattern.map(x=>x*15).join('+')}</div><div class="val-label">Break (min)</div></div>`;
+  vc+=`<div class="val-item"><div class="val-num">${val.totalRequired||0}</div><div class="val-label">Req Slots</div></div>`;
+  vc+=`<div class="val-item"><div class="val-num">${val.totalAvailable||0}</div><div class="val-label">Capacity</div></div>`;
+  vc+=`<div class="val-item"><div class="val-num" style="color:${!inf?'var(--green)':'var(--red)'}">${!inf?'&#10003;':'&#10007;'}</div><div class="val-label">Feasible</div></div>`;
+
+  // Max break columns based on pattern
+  const maxSegs=Math.max(ST.breakPattern.length,ST.breakPatternC.length,4);
+  let thBreaks='';for(let i=0;i<maxSegs;i++)thBreaks+=`<th>Break ${i+1}</th>`;
+
+  let rows='';for(const a of as){
+    const pat=a.code==='C'?ST.breakPatternC:ST.breakPattern;
+    const br=fBR(a.breakSlots,pat);
+    let c='';for(let i=0;i<maxSegs;i++)c+=i<br.length?`<td><span class="break-pill">${br[i]}</span></td>`:'<td style="color:var(--text-muted)">&mdash;</td>';
+    rows+=`<tr><td style="color:var(--text);font-weight:500;cursor:pointer" onclick="showAgent('${a.name.replace(/'/g,"\\'")}')">${a.name}</td>
+      <td><span class="shift-badge shift-${a.code.toLowerCase()}">${a.code}</span></td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:.75rem">${mT(a.start)}-${mT(a.end)}</td>${c}
+      <td style="font-family:'IBM Plex Mono',monospace;font-weight:600">${a.breakSlots.length*15}m</td></tr>`;
+  }
+
+  // Timeline with peak indicators
+  let tl='';
+  if(as.length){
+    const codes=[...new Set(as.map(a=>a.code))];
+    const minT=Math.min(...codes.map(c=>SH[c].s)),maxT=Math.max(...codes.map(c=>SH[c].e));
+    const sm={};as.forEach(a=>a.breakSlots.forEach(s=>{sm[s]=sm[s]||[];sm[s].push(a.name)}));
+    for(let t=minT;t<maxT;t+=15){
+      const ag=sm[t]||[];const sh=t%60===0;const cap=getCapAtTime(t);const isPeak=cap===1;
+      const peakClass=isPeak?' slot-peak':'';
+      if(!ag.length)tl+=`<div class="timeline-slot"><span class="slot-time" style="opacity:${sh?1:.2}">${mT(t)}</span><div class="slot-bar slot-empty${peakClass}">${isPeak?'<span style="color:var(--red);font-size:.4rem">P</span>':''}</div></div>`;
+      else if(ag.length===1)tl+=`<div class="timeline-slot"><span class="slot-time" style="opacity:${sh?1:.2}">${mT(t)}</span><div class="slot-bar slot-break${peakClass}" data-tip="${ag[0]}">${ag[0].substring(0,2)}</div></div>`;
+      else tl+=`<div class="timeline-slot"><span class="slot-time" style="opacity:${sh?1:.2}">${mT(t)}</span><div class="slot-bar slot-multi${peakClass}" data-tip="${ag.join(', ')}" style="min-height:${18+ag.length*9}px;font-size:.38rem">${ag.map(a=>'<span>'+a.substring(0,2)+'</span>').join('')}</div></div>`;
+    }
+  }
+
+  // Matrix
+  let mx='';
+  if(as.length){
+    const codes=[...new Set(as.map(a=>a.code))];
+    const minT=Math.min(...codes.map(c=>SH[c].s)),maxT=Math.max(...codes.map(c=>SH[c].e));
+    let mH='<th style="position:sticky;left:0;background:var(--surface);z-index:2;min-width:180px">Agent</th>';
+    for(let t=minT;t<maxT;t+=15)mH+=t%60===0?`<th style="font-family:monospace;font-size:.55rem;text-align:center;min-width:24px">${mT(t)}</th>`:'<th style="min-width:24px"></th>';
+    let mR='';for(const a of as){const bS=new Set(a.breakSlots);let c='';
+      for(let t=minT;t<maxT;t+=15)c+=bS.has(t)?'<td style="background:var(--accent);border-radius:2px;min-width:24px"></td>':t>=a.start&&t<a.end?'<td style="min-width:24px;opacity:.06;background:var(--text)"></td>':'<td style="min-width:24px"></td>';
+      const nm=a.name.length>22?a.name.substring(0,22)+'...':a.name;
+      mR+=`<tr><td style="position:sticky;left:0;background:var(--surface);z-index:1;font-weight:500;color:var(--text);white-space:nowrap;font-size:.72rem"><span class="shift-badge shift-${a.code.toLowerCase()}" style="font-size:.6rem;padding:1px 5px;margin-right:3px">${a.code}</span>${nm}</td>${c}</tr>`}
+    mx=`<table class="data-table" style="font-size:.7rem"><thead><tr>${mH}</tr></thead><tbody>${mR}</tbody></table>`;
+  }
+
+  let infH='';if(inf)infH=`<div class="section"><div class="card infeasibility-card"><div class="card-header"><h3 style="color:var(--red)">&#10060; Infeasibility &mdash; ${inf.day}</h3></div><div class="card-body"><table class="data-table" style="max-width:400px"><tbody><tr><td style="color:var(--text-muted)">Required</td><td style="font-family:monospace">${inf.required}</td></tr><tr><td style="color:var(--text-muted)">Available</td><td style="font-family:monospace">${inf.available}</td></tr><tr><td style="color:var(--text-muted)">Shortage</td><td style="font-family:monospace;color:var(--red)">${inf.shortage}</td></tr></tbody></table><div style="margin-top:10px"><strong style="font-size:.82rem">Reasons:</strong><ul style="margin-top:5px;padding-left:18px">${inf.reasons.map(r=>'<li style="font-size:.8rem;color:var(--text-dim);margin-bottom:3px">'+r+'</li>').join('')}</ul></div></div></div></div>`;
+  let offH='';if(off.length)offH=`<div class="section"><div class="card"><div class="card-header"><h3 style="color:var(--text-muted)">Not Working</h3></div><div class="card-body" style="display:flex;flex-wrap:wrap;gap:6px">${off.map(([n,c])=>`<span class="shift-badge shift-off">${n} (${c})</span>`).join('')}</div></div></div>`;
+
+  // Peak windows summary
+  let pwSummary=ST.peakWindows.map(pw=>`<span class="tag ${pw.max===1?'tag-peak':'tag-normal'}">${pw.label}: max ${pw.max}</span>`).join(' ');
+
+  $a.innerHTML=`<div class="fade-in">
+    <div style="display:flex;gap:3px;margin-bottom:1.1rem;overflow-x:auto">${DS.map(d=>`<button class="day-tab ${d===day?'active':''}" onclick="showDay('${d}')">${d}</button>`).join('')}</div>
+    <div class="page-header"><h1>${day} <span>Break Schedule</span></h1>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="showSettings()">&#9881; Settings</button>
+        ${inf?'<span class="status-dot status-error"></span><span style="font-size:.8rem;color:var(--red)">Infeasible</span>':'<span class="status-dot status-ok"></span><span style="font-size:.8rem;color:var(--green)">Feasible</span>'}
+      </div></div>
+    <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap">${pwSummary}</div>
+    <div class="section"><div class="card"><div class="card-header"><h3>&#9989; Validation</h3></div><div class="card-body"><div class="val-grid">${vc}</div></div></div></div>
+    ${infH}
+    ${as.length?`<div class="section"><div class="card"><div class="card-header"><h3>&#128101; Agent Breaks</h3><span style="font-size:.75rem;color:var(--text-muted)">${as.length} agents</span></div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Agent</th><th>Shift</th><th>Hours</th>${thBreaks}<th>Total</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>
+    <div class="section"><div class="card"><div class="card-header"><h3>&#9201; Timeline</h3>
+      <div style="display:flex;gap:8px;font-size:.65rem;color:var(--text-muted)">
+        <span style="display:flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:2px;background:var(--accent)"></span>1</span>
+        <span style="display:flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:2px;background:var(--amber)"></span>2+</span>
+        <span style="display:flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:2px;border:1px dashed var(--red)"></span>Peak</span>
+      </div></div><div class="card-body"><div class="timeline-wrapper"><div class="timeline-grid">${tl}</div></div></div></div></div>
+    <div class="section"><div class="card"><div class="card-header"><h3>&#9635; Matrix</h3></div><div class="card-body" style="overflow-x:auto">${mx}</div></div></div>`:''}
+    ${offH}
+  </div>`;
+}
+
+// ====== AGENT VIEW ======
+function showAgent(name){
+  if(!ST.results)return showHome();ST.cd=null;rNav();
+  const allAg=new Set();DS.forEach(d=>{(ST.results[d].assignments||[]).forEach(a=>allAg.add(a.name));(ST.results[d].offAgents||[]).forEach(([n])=>allAg.add(n))});
+  const sorted=[...allAg].sort();
+  const maxSegs=Math.max(ST.breakPattern.length,ST.breakPatternC.length,4);
+  let thBreaks='';for(let i=0;i<maxSegs;i++)thBreaks+=`<th>Break ${i+1}</th>`;
+  let rows='',wd=0,tm=0;
+  for(const day of DS){const dd=ST.results[day],found=(dd.assignments||[]).find(a=>a.name===name);
+    if(found){wd++;tm+=found.breakSlots.length*15;
+      const pat=found.code==='C'?ST.breakPatternC:ST.breakPattern;
+      const br=fBR(found.breakSlots,pat);let c='';
+      for(let i=0;i<maxSegs;i++)c+=i<br.length?`<td><span class="break-pill">${br[i]}</span></td>`:'<td style="color:var(--text-muted)">&mdash;</td>';
+      rows+=`<tr><td style="font-weight:600;color:var(--text);cursor:pointer" onclick="showDay('${day}')">${day}</td><td><span class="shift-badge shift-${found.code.toLowerCase()}">${found.code}</span></td><td style="font-family:monospace;font-size:.75rem">${mT(found.start)}-${mT(found.end)}</td>${c}<td style="font-family:monospace;font-weight:600">${found.breakSlots.length*15}m</td></tr>`;
+    }else{const off=(dd.offAgents||[]).find(([n])=>n===name);
+      rows+=`<tr><td style="font-weight:600;color:var(--text)">${day}</td><td><span class="shift-badge shift-off">${off?off[1]:'-'}</span></td><td style="color:var(--text-muted)">&mdash;</td><td colspan="${maxSegs}" style="color:var(--text-muted);font-size:.8rem">Not working</td><td style="font-family:monospace">0m</td></tr>`;}}
+  $a.innerHTML=`<div class="fade-in">
+    <div class="page-header"><h1>${name} <span>Weekly</span></h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select class="agent-select" onchange="showAgent(this.value)">${sorted.map(a=>`<option value="${a}" ${a===name?'selected':''}>${a}</option>`).join('')}</select>
+        <button class="btn btn-ghost btn-sm" onclick="showDay(ST.cd||'Mon')">&#8592; Day View</button>
+        <button class="btn btn-primary btn-sm" onclick="showDay('Mon')">&#127968; Dashboard</button>
+      </div></div>
+    <div class="section"><div class="card"><div class="card-header"><h3>&#128197; Weekly Breaks</h3></div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Day</th><th>Shift</th><th>Hours</th>${thBreaks}<th>Total</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>
+    <div class="section"><div class="card"><div class="card-header"><h3>Summary</h3></div><div class="card-body"><div class="val-grid">
+      <div class="val-item"><div class="val-num">${wd}</div><div class="val-label">Working</div></div>
+      <div class="val-item"><div class="val-num">${7-wd}</div><div class="val-label">Off</div></div>
+      <div class="val-item"><div class="val-num">${tm}m</div><div class="val-label">Total Breaks</div></div>
+    </div></div></div></div></div>`;
+}
+
+// ====== HOME ======
+function showHome(){
+  ST.cd=null;rNav();
+  $a.innerHTML=`<div class="hero fade-in"><h1>Automated <em>Break Scheduling</em></h1>
+    <p>Upload your weekly roster. Configure break patterns and peak hours, then generate.</p>
+    <div class="upload-zone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="hDrop(event)">
+      <div style="font-size:2.5rem;opacity:.3;margin-bottom:.4rem">&#128196;</div>
+      <h3 id="uploadLabel" style="margin-bottom:.3rem;font-size:.95rem">Drop your roster .xlsx here</h3>
+      <p style="color:var(--text-muted);font-size:.82rem">or click to browse</p>
+      <input type="file" accept=".xlsx,.xls" onchange="hFile(this.files[0])"></div>
+    <div style="margin-top:1.5rem;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <div class="card" style="max-width:300px;text-align:left"><div class="card-header"><h3>Current Break Pattern</h3></div>
+        <div class="card-body" style="font-size:.82rem;color:var(--text-dim)">
+          <div>A/MS/B: <strong style="color:var(--text)">${ST.breakPattern.map(x=>x*15+'min').join(' + ')}</strong> = ${ST.breakPattern.reduce((a,b)=>a+b,0)*15}min</div>
+          <div style="margin-top:4px">C: <strong style="color:var(--text)">${ST.breakPatternC.map(x=>x*15+'min').join(' + ')}</strong> = ${ST.breakPatternC.reduce((a,b)=>a+b,0)*15}min</div>
+        </div></div>
+      <div class="card" style="max-width:300px;text-align:left"><div class="card-header"><h3>Peak Windows</h3></div>
+        <div class="card-body" style="font-size:.78rem;display:flex;flex-wrap:wrap;gap:4px">
+          ${ST.peakWindows.map(pw=>`<span class="tag ${pw.max===1?'tag-peak':'tag-normal'}">${pw.label}: max ${pw.max}</span>`).join('')}
+        </div></div>
+    </div>
+    <div style="margin-top:1rem"><button class="btn btn-ghost" onclick="showSettings()">&#9881; Configure Settings</button></div>
+  </div>`;
+}
+
+function hDrop(e){e.preventDefault();document.querySelector('.upload-zone')?.classList.remove('dragover');if(e.dataTransfer.files.length)hFile(e.dataTransfer.files[0])}
+function hFile(file){if(!file)return;document.getElementById('uploadLabel').textContent=file.name;
+  const reader=new FileReader();reader.onload=function(e){try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+    const{roster,errors}=parseXL(wb);if(errors.length)alert('Warnings:\n'+errors.join('\n'));
+    ST.roster=roster;genSch();showDay('Mon')}catch(err){alert('Error: '+err.message)}};reader.readAsArrayBuffer(file)}
+
+function exCSV(){if(!ST.results)return;const maxSegs=Math.max(ST.breakPattern.length,ST.breakPatternC.length,4);
+  let hdr=['Day','Agent','Shift','Shift Time'];for(let i=0;i<maxSegs;i++)hdr.push('Break '+(i+1));hdr.push('Total Minutes');
+  let csv=hdr.join(',')+'\n';
+  for(const d of DS)for(const a of(ST.results[d].assignments||[])){const pat=a.code==='C'?ST.breakPatternC:ST.breakPattern;const br=fBR(a.breakSlots,pat);while(br.length<maxSegs)br.push('');
+    csv+=`${d},"${a.name}",${a.code},${mT(a.start)}-${mT(a.end)},${br.join(',')},${a.breakSlots.length*15}\n`}
+  const b=new Blob([csv],{type:'text/csv'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='break_schedule.csv';a.click();URL.revokeObjectURL(u)}
+
+function exXL(){if(!ST.results)return;const wb=XLSX.utils.book_new();const maxSegs=Math.max(ST.breakPattern.length,ST.breakPatternC.length,4);
+  for(const d of DS){const hdr=['Agent','Shift','Shift Time'];for(let i=0;i<maxSegs;i++)hdr.push('Break '+(i+1));hdr.push('Total Min');const rows=[hdr];
+    for(const a of(ST.results[d].assignments||[])){const pat=a.code==='C'?ST.breakPatternC:ST.breakPattern;const br=fBR(a.breakSlots,pat);while(br.length<maxSegs)br.push('-');
+      rows.push([a.name,a.code,`${mT(a.start)}-${mT(a.end)}`,...br,a.breakSlots.length*15])}
+    for(const[n,c]of(ST.results[d].offAgents||[])){const r=[n,c,'-'];for(let i=0;i<maxSegs;i++)r.push('-');r.push(0);rows.push(r)}
+    const ws=XLSX.utils.aoa_to_sheet(rows);const cols=[{wch:40},{wch:6},{wch:14}];for(let i=0;i<maxSegs;i++)cols.push({wch:14});cols.push({wch:10});ws['!cols']=cols;
+    XLSX.utils.book_append_sheet(wb,ws,d)}XLSX.writeFile(wb,'break_schedule.xlsx')}
+
+showHome();
+</script>
+</body>
+</html>
